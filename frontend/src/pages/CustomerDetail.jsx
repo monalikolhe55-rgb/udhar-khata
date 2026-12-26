@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import Layout from "../components/Layout";
 import TransactionModal from "../components/TransactionModal";
+import AddCustomerModal from "../components/AddCustomerModal";
 import { formatMoney } from "../utils/format";
 
 const formatDate = (d) =>
@@ -14,12 +15,15 @@ const formatDate = (d) =>
 
 const CustomerDetail = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
+
   const [customer, setCustomer] = useState(null);
   const [balance, setBalance] = useState(0);
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [modalType, setModalType] = useState(null); // "credit" | "payment" | null
+  const [showEdit, setShowEdit] = useState(false);
 
   const loadData = async () => {
     try {
@@ -49,6 +53,21 @@ const CustomerDetail = () => {
     }
   };
 
+  const handleDeleteCustomer = async () => {
+    if (
+      !window.confirm(
+        `Delete ${customer.name}? All of their entries will be deleted too.`
+      )
+    )
+      return;
+    try {
+      await api.delete(`/customers/${id}`);
+      navigate("/customers");
+    } catch (err) {
+      alert(err.response?.data?.message || "Could not delete customer");
+    }
+  };
+
   const sendReminder = () => {
     const shopName = localStorage.getItem("shopName") || "our shop";
     const message =
@@ -60,7 +79,11 @@ const CustomerDetail = () => {
   };
 
   if (loading) {
-    return <Layout><p className="text-center text-slate-500 py-10">Loading...</p></Layout>;
+    return (
+      <Layout>
+        <p className="text-center text-slate-500 py-10">Loading...</p>
+      </Layout>
+    );
   }
 
   if (error) {
@@ -78,9 +101,26 @@ const CustomerDetail = () => {
 
   return (
     <Layout>
-      <Link to="/customers" className="text-sm text-indigo-600 font-medium">
-        ← Back to customers
-      </Link>
+      {/* Top row: back link + edit/delete */}
+      <div className="flex items-center justify-between">
+        <Link to="/customers" className="text-sm text-indigo-600 font-medium">
+          ← Back to customers
+        </Link>
+        <div className="flex gap-4 text-sm font-medium">
+          <button
+            onClick={() => setShowEdit(true)}
+            className="text-slate-600 hover:text-indigo-600"
+          >
+            Edit
+          </button>
+          <button
+            onClick={handleDeleteCustomer}
+            className="text-slate-600 hover:text-red-600"
+          >
+            Delete customer
+          </button>
+        </div>
+      </div>
 
       {/* Header card */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 mt-3">
@@ -180,12 +220,22 @@ const CustomerDetail = () => {
         )}
       </div>
 
+      {/* Add credit / payment popup */}
       {modalType && (
         <TransactionModal
           customerId={id}
           type={modalType}
           onClose={() => setModalType(null)}
           onSaved={loadData}
+        />
+      )}
+
+      {/* Edit customer popup */}
+      {showEdit && (
+        <AddCustomerModal
+          customer={customer}
+          onClose={() => setShowEdit(false)}
+          onAdded={loadData}
         />
       )}
     </Layout>
